@@ -1,0 +1,246 @@
+# NOV — Made to be yours.
+
+متجر أزياء كامل (Storefront + لوحة إدارة) بهوية بصرية هادئة: كريمي، بيج، وعنابي غامق.
+مبني بـ **Next.js 16 (App Router)** و **PostgreSQL** عبر **Drizzle ORM**، وجاهز للنشر على Vercel أو أي منصة تدعم Node.js.
+
+<p>
+  <img src="public/images/hero.jpg" alt="NOV storefront hero" width="49%">
+  <img src="public/images/banner-knit.jpg" alt="NOV knitwear" width="49%">
+</p>
+
+---
+
+## المحتويات
+
+- [المميزات](#المميزات)
+- [التقنيات](#التقنيات)
+- [التشغيل المحلي](#التشغيل-المحلي)
+- [متغيرات البيئة](#متغيرات-البيئة)
+- [لوحة الإدارة](#لوحة-الإدارة)
+- [قاعدة البيانات](#قاعدة-البيانات)
+- [هيكل المشروع](#هيكل-المشروع)
+- [النشر](#النشر)
+- [الرفع على GitHub](#الرفع-على-github)
+- [ملاحظات أمنية](#ملاحظات-أمنية)
+
+---
+
+## المميزات
+
+**المتجر**
+
+- صفحة رئيسية مطابقة للهوية: هيرو، شريط تصنيفات، بانرين تحريريين، مجموعة مميزة بنقاط ألوان، قسم «New in»، تذييل بنشرة بريدية.
+- صفحات: `/shop` (بحث + فلترة + ترتيب)، `/collections` و `/collections/[slug]`، `/product/[slug]`، `/about`، `/faq`، `/contact`.
+- سلة شراء تعمل فعليًا (تُحفظ في `localStorage`) مع إضافة سريعة من بطاقة المنتج.
+- إتمام طلب (Checkout) يسجّل الطلب وقطع الطلب في PostgreSQL، ويصدر رقم مرجعي وصفحة تأكيد `/order/[reference]`.
+- اشتراك النشرة البريدية يُحفظ في قاعدة البيانات.
+- صور محلية في `public/images` (لا اعتماد على خدمات خارجية).
+
+**لوحة الإدارة `/admin`**
+
+- تسجيل دخول بكلمة مرور + كوكي جلسة موقّع (HMAC).
+- لوحة تحكم: عدد المنتجات، المخزون، قيمة المخزون، الطلبات، المبيعات، المشتركين، تنبيه المخزون المنخفض.
+- **إضافة/تعديل منتجات** مع رفع صورة من الجهاز (تُخزَّن في قاعدة البيانات وتُخدم عبر `/api/media/[id]`).
+- إدارة التصنيفات (إضافة/تعديل/حذف مع صور وترتيب).
+- إدارة الطلبات وتغيير حالتها (جديد → مؤكد → تم الشحن → تم التوصيل / ملغي).
+- إدارة المشتركين في النشرة.
+- حذف/نشر/إخفاء/تمييز المنتجات بنقرة واحدة.
+
+---
+
+## التقنيات
+
+| الطبقة | التقنية |
+| --- | --- |
+| الإطار | Next.js 16 (App Router, Server Actions, Turbopack) |
+| اللغة | TypeScript (strict) |
+| التنسيق | Tailwind CSS v4 |
+| قاعدة البيانات | PostgreSQL |
+| ORM | Drizzle ORM + drizzle-kit |
+| الخطوط | Cormorant Garamond + Jost (Google Fonts) |
+
+---
+
+## التشغيل المحلي
+
+**المتطلبات:** Node.js 20+، PostgreSQL 14+ يعمل محليًا.
+
+```bash
+# 1) استنساخ المشروع
+git clone https://github.com/<USERNAME>/<REPO>.git
+cd <REPO>
+
+# 2) تثبيت الاعتماديات
+npm install
+
+# 3) إعداد متغيرات البيئة
+cp .env.example .env
+# ثم عدّل DATABASE_URL و ADMIN_PASSWORD و ADMIN_SESSION_SECRET
+
+# 4) إنشاء الجداول في قاعدة البيانات
+npx drizzle-kit push --config drizzle.config.json
+
+# 5) التشغيل
+npm run dev
+```
+
+افتح:
+
+- المتجر: <http://localhost:3000>
+- لوحة الإدارة: <http://localhost:3000/admin>
+- فحص الصحة: <http://localhost:3000/api/health>
+
+> عند أول زيارة تُزرع بيانات تجريبية (٦ تصنيفات، ٨ منتجات، طلبان، مشتركون) لمرة واحدة فقط،
+> وتُعلَّم العملية في جدول `settings` بمفتاح `seed:v1`، فلا تعود البيانات بعد حذفها من اللوحة.
+
+### الأوامر المتاحة
+
+```bash
+npm run dev        # تشغيل التطوير
+npm run build      # بناء الإنتاج
+npm run start      # تشغيل بناء الإنتاج
+npm run lint       # ESLint
+npm run typecheck  # فحص TypeScript
+
+npx drizzle-kit push --config drizzle.config.json   # مزامنة المخطط مع قاعدة البيانات
+```
+
+---
+
+## متغيرات البيئة
+
+انسخ `.env.example` إلى `.env`. لا ترفع `.env` إلى Git أبدًا (مضاف في `.gitignore`).
+
+| المتغير | إلزامي | الوصف |
+| --- | --- | --- |
+| `DATABASE_URL` | ✅ | رابط اتصال PostgreSQL. مثال Neon: `postgresql://user:pass@host/db?sslmode=require` |
+| `ADMIN_PASSWORD` | موصى به | كلمة مرور لوحة الإدارة. افتراضيًا `nov2026` عند عدم ضبطه |
+| `ADMIN_SESSION_SECRET` | موصى به | مفتاح توقيع كوكي الجلسة. أنشئه بـ `openssl rand -hex 32` |
+
+---
+
+## لوحة الإدارة
+
+1. افتح `/admin` — ستُحوَّل إلى `/admin/login`.
+2. كلمة المرور الافتراضية للتجربة: **`nov2026`** (تظهر على الشاشة فقط إذا لم تضبط `ADMIN_PASSWORD`).
+3. بعد الدخول: `لوحة التحكم` · `المنتجات` · `التصنيفات` · `الطلبات` · `المشتركون`.
+
+**إضافة منتج:** `/admin/products/new` → الاسم، السعر، التصنيف، المخزون، الوصف، التفاصيل، الصورة (رفع أو رابط)،
+ثم «إضافة المنتج». يظهر فورًا في المتجر إذا كان مفعّلًا كـ «منشور»، ويمكن تمييزه ليظهر في «Featured collection».
+
+---
+
+## قاعدة البيانات
+
+المخطط في `src/db/schema.ts`:
+
+| الجدول | الغرض |
+| --- | --- |
+| `categories` | التصنيفات (slug، الاسم، الوصف، الصورة، الترتيب) |
+| `products` | المنتجات (السعر، المخزون، الصورة، مفعّل/مميز، تواريخ) |
+| `orders` | الطلبات (بيانات العميل، المجاميع، الحالة، المرجع) |
+| `order_items` | قطع كل طلب |
+| `subscribers` | قائمة النشرة البريدية |
+| `media` | الصور المرفوعة من اللوحة (Base64 داخل القاعدة) |
+| `settings` | إعدادات داخلية (علامة زرع البيانات) |
+
+تعديل المخطط: عدّل `src/db/schema.ts` ثم:
+
+```bash
+npx drizzle-kit push --config drizzle.config.json
+```
+
+---
+
+## هيكل المشروع
+
+```
+src/
+├── app/
+│   ├── (store)/                 # واجهة المتجر (Layout + صفحات)
+│   │   ├── page.tsx             # الصفحة الرئيسية
+│   │   ├── shop/                # المتجر + بحث/فلترة
+│   │   ├── collections/         # التصنيفات
+│   │   ├── product/[slug]/      # صفحة المنتج
+│   │   ├── cart/  checkout/     # السلة وإتمام الطلب
+│   │   ├── order/[reference]/   # تأكيد الطلب
+│   │   └── about/ faq/ contact/
+│   ├── admin/
+│   │   ├── login/               # تسجيل الدخول
+│   │   └── (protected)/         # لوحة الإدارة المحمية
+│   └── api/
+│       ├── health/              # فحص الصحة
+│       ├── orders/              # إنشاء طلب
+│       ├── upload/              # رفع الصور (محمي)
+│       └── media/[id]/          # خدمة الصور
+├── components/                  # مكونات المتجر واللوحة
+├── db/                          # الاتصال، المخطط، البيانات الأولية
+└── lib/                         # الاستعلامات، الأكشنز، الأدوات
+public/images/                   # صور المتجر
+```
+
+---
+
+## النشر
+
+### Vercel + قاعدة بيانات مُدارة (Neon / Supabase / Railway)
+
+1. أنشئ قاعدة PostgreSQL واحصل على `DATABASE_URL`.
+2. ارفع المستودع إلى GitHub ثم استورده في Vercel.
+3. أضف متغيرات البيئة في Vercel: `DATABASE_URL`، `ADMIN_PASSWORD`، `ADMIN_SESSION_SECRET`.
+4. أنشئ الجداول مرة واحدة من جهازك مع رابط قاعدة الإنتاج:
+   ```bash
+   DATABASE_URL="postgresql://..." npx drizzle-kit push --config drizzle.config.json
+   ```
+5. أعد النشر (Deploy). تأكد من نجاح `https://your-app.vercel.app/api/health`.
+
+> ملاحظة: `drizzle.config.json` يحتوي على رابط قاعدة التطوير المحلي للراحة فقط.
+> قبل النشر على قاعدة بعيدة، حدّث الرابط فيه أو استخدم متغير `DATABASE_URL` كما في الخطوة ٤.
+
+### استضافة Node.js تقليدية
+
+```bash
+npm ci
+npm run build
+npm run start      # المنفذ الافتراضي 3000
+```
+
+---
+
+## الرفع على GitHub
+
+المشروع جاهز: `.gitignore` يمنع رفع `node_modules` و`.next` و`.env`، و`.env.example` يوثّق المتغيرات،
+و`.github/workflows/ci.yml` يشغّل الفحص والبناء تلقائيًا على كل push.
+
+```bash
+# داخل مجلد المشروع
+git init
+git add .
+git commit -m "feat: NOV storefront + studio admin"
+
+# أنشئ مستودعًا فارغًا على GitHub ثم:
+git branch -M main
+git remote add origin https://github.com/<USERNAME>/<REPO>.git
+git push -u origin main
+```
+
+تحقق قبل الرفع أن `.env` غير متعقّب:
+
+```bash
+git ls-files | grep -x ".env"    # يجب ألا يُطبع أي شيء
+```
+
+---
+
+## ملاحظات أمنية
+
+- لا ترفع `.env` ولا أي مفاتيح؛ استخدم متغيرات بيئة المنصة.
+- غيّر `ADMIN_PASSWORD` و`ADMIN_SESSION_SECRET` في الإنتاج.
+- `/admin/*` محمي على مستوى الـ Layout، و`/api/upload` يتحقق من الجلسة قبل القبول.
+- رفع الصور محدود بـ 4MB وللصور فقط.
+- الطلبات تُسعّر من جهة الخادم (`src/lib/orders.ts`) وليس من بيانات المتصفح.
+- `drizzle.config.json` يحتوي رابط تطوير محلي فقط — لا أسرار إنتاج فيه.
+
+---
+
+<p align="center"><strong>NOV</strong> · Made to be yours.</p>
