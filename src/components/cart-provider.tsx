@@ -59,7 +59,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [ready, setReady] = useState(false);
 
+  // The bag lives in localStorage, an external store that only exists in the
+  // browser. Hydrate it once after mount so server and client markup match.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(readCart());
     setReady(true);
   }, []);

@@ -45,6 +45,9 @@ jobs:
       - name: Apply database schema
         run: npx drizzle-kit push --config drizzle.config.json
 
+      - name: Lint
+        run: npm run lint
+
       - name: Generate Next.js types
         run: npx next typegen
 

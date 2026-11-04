@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCart } from "./cart-provider";
 import {
   BagIcon,
@@ -22,10 +22,10 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [term, setTerm] = useState("");
 
-  useEffect(() => {
+  function closeOverlays() {
     setMenuOpen(false);
     setSearchOpen(false);
-  }, [pathname]);
+  }
 
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -136,7 +136,10 @@ export function SiteHeader({ categories }: { categories: NavCategory[] }) {
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-ink/40"
           />
-          <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-cream px-6 py-6 shadow-2xl">
+          <div
+            onClick={closeOverlays}
+            className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col bg-cream px-6 py-6 shadow-2xl"
+          >
             <div className="flex items-center justify-between">
               <span className="font-serif text-2xl tracking-[0.16em]">NOV</span>
               <button
