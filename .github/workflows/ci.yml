@@ -48,6 +48,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Audit imports and file-name casing
+        run: node scripts/check-imports.js
+
       - name: Generate Next.js types
         run: npx next typegen
 

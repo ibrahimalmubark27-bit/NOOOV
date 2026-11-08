@@ -103,6 +103,8 @@ npm run lint       # ESLint
 npm run typecheck  # فحص TypeScript
 
 npx drizzle-kit push --config drizzle.config.json   # مزامنة المخطط مع قاعدة البيانات
+
+node scripts/check-imports.js   # فحص المسارات وحالة الأحرف وملفات public
 ```
 
 ---
@@ -205,12 +207,56 @@ npm run build
 npm run start      # المنفذ الافتراضي 3000
 ```
 
+### إصلاح أخطاء بناء Vercel
+
+المشروع مُهيّأ لتفادي أشهر أخطاء البناء على Vercel (بيئة Linux حساسة لحالة الأحرف):
+
+| الخطأ | السبب | الحل المطبَّق |
+| --- | --- | --- |
+| `Module not found: Can't resolve 'pg-native'` | حزمة `pg` تحاول تحميل الربط الأصلي الاختياري `pg-native` غير المثبّت | `serverExternalPackages: ["pg", "pg-native", …]` في `next.config.ts` |
+| `Module not found: Can't resolve '@/…'` | اختلاف حالة أحرف بين `import` واسم الملف (يعمل على macOS/Windows ويفشل على Linux) | فحص `scripts/check-imports.js` يعمل تلقائيًا قبل البناء عبر `vercel.json` وCI |
+| `Module not found` لمكوّن موجود | جذر تتبع الوحدات غير مثبّت (monorepo/lockfile أعلى المجلد) | `outputFileTracingRoot` + `turbopack.root` في `next.config.ts` |
+| فشل البناء في `Collecting page data` بسبب `DATABASE_URL` | رمي استثناء عند تحميل وحدة قاعدة البيانات أثناء البناء | `src/db/index.ts` لا يرمي استثناءً عند التحميل؛ يُرجع `/api/health` رمز `503` مع `database: "not-configured"` |
+| `Cannot find module './…/page'` بعد إعادة تسمية ملف | بقاء ملفات قديمة في كاش البناء | احذف كاش البناء من Vercel: *Deployments → ⋯ → Redeploy* مع إلغاء **Use existing Build Cache** |
+
+**فحص المسارات محليًا قبل الرفع:**
+
+```bash
+node scripts/check-imports.js
+```
+
+يفحص السكربت:
+
+- كل `import` / `export from` / `import()` / `require()` داخلي (بما فيها alias `@/`).
+- مطابقة حالة الأحرف لكل مقطع مسار مع أسماء المجلدات والملفات الحقيقية.
+- أن كل مرجع لملف في `public/` (مثل `/images/hero.jpg`) موجود وبالحالة الصحيحة.
+- عدم وجود ملفين في نفس المجلد يتشابهان باستثناء حالة الأحرف (يكسر نسخ المستودع على macOS/Windows).
+
+مثال على مخرجات الفحص عند وجود خطأ:
+
+```
+❌ 1 problem(s):
+- [CASE MISMATCH] src/app/(store)/cart/page.tsx → "@/components/photo" (real: src/components/Photo.tsx)
+```
+
+**طريقة الإصلاح على macOS/Windows:** أعد تسمية الملف باستخدام `git mv` (وليس إعادة التسمية من مدير الملفات) حتى تُسجَّل الحالة الجديدة في Git:
+
+```bash
+git mv src/components/Photo.tsx src/components/photo.tsx
+git commit -m "fix: match import casing for photo component"
+```
+
+**متطلبات بيئة Vercel:** أضف `DATABASE_URL` و`ADMIN_PASSWORD` و`ADMIN_SESSION_SECRET` في
+*Settings → Environment Variables* لكل من Production وPreview، وإلا ستعمل الواجهة لكن ستفشل الطلبات
+وقاعدة البيانات (وسيُرجع `/api/health` الحالة `not-configured`).
+
 ---
 
 ## الرفع على GitHub
 
 المشروع جاهز: `.gitignore` يمنع رفع `node_modules` و`.next` و`.env`، و`.env.example` يوثّق المتغيرات،
-و`.github/workflows/ci.yml` يشغّل الفحص والبناء تلقائيًا على كل push.
+و`.github/workflows/ci.yml` يشغّل فحص المسارات وحالة الأحرف والبناء تلقائيًا على كل push،
+و`vercel.json` يشغّل نفس الفحص قبل بناء Vercel.
 
 ```bash
 # داخل مجلد المشروع
