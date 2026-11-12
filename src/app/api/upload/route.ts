@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { media } from "@/db/schema";
 import { isAdmin } from "@/lib/auth";
 
@@ -9,6 +9,17 @@ const MAX_SIZE = 4 * 1024 * 1024;
 export async function POST(request: Request) {
   if (!(await isAdmin())) {
     return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!isDatabaseConfigured) {
+    return Response.json(
+      {
+        ok: false,
+        error:
+          "Image upload needs a database. Add DATABASE_URL, or paste an image path such as /images/hero.jpg.",
+      },
+      { status: 503 },
+    );
   }
 
   try {

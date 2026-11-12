@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { logoutAction } from "@/lib/actions/auth";
 import { isAdmin } from "@/lib/auth";
+import { isDatabaseConfigured } from "@/db";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
               <AdminNav variant="bar" />
             </div>
           </header>
+
+          {!isDatabaseConfigured && (
+            <div className="border-b border-[#e3d3b8] bg-[#fbf3e4] px-4 py-2.5 text-center text-[11px] text-[#7a5320] lg:px-8">
+              وضع العرض التجريبي: لم تُضبط قاعدة بيانات، لذلك تُحفظ التعديلات في الذاكرة فقط.
+              أضف <span dir="ltr" className="font-medium">DATABASE_URL</span> للحفظ الدائم.
+            </div>
+          )}
 
           <main className="px-4 py-6 lg:px-8 lg:py-8">{children}</main>
         </div>

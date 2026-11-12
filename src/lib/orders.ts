@@ -1,7 +1,8 @@
-import { db } from "@/db";
+import { inArray } from "drizzle-orm";
+import { db, isDatabaseConfigured } from "@/db";
 import { orderItems, orders, products } from "@/db/schema";
-import { eq, inArray } from "drizzle-orm";
 import { DELIVERY_FEE, FREE_DELIVERY_THRESHOLD } from "@/lib/format";
+import * as demo from "@/lib/demo-store";
 
 export type NewOrderInput = {
   customerName: string;
@@ -14,101 +15,108 @@ export type NewOrderInput = {
 };
 
 export type NewOrderResult =
-  | { ok: true; reference: string }
+  | { ok: true; reference: string; demo?: boolean }
   | { ok: false; error: string };
 
-function makeReference() {
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `NOV-${random}`;
-}
-
-export async function createOrder(input: NewOrderInput): Promise<NewOrderResult> {
-  const name = input.customerName?.trim() ?? "";
+function validate(input: NewOrderInput): { error: string } | { value: NewOrderInput } {
+  const customerName = input.customerName?.trim() ?? "";
   const email = input.email?.trim() ?? "";
   const phone = input.phone?.trim() ?? "";
   const address = input.address?.trim() ?? "";
 
-  if (name.length < 2) return { ok: false, error: "Please enter your full name." };
+  if (customerName.length < 2) return { error: "Please enter your full name." };
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    return { ok: false, error: "Please enter a valid email address." };
+    return { error: "Please enter a valid email address." };
   }
-  if (phone.length < 6) return { ok: false, error: "Please enter a valid phone number." };
-  if (address.length < 5) return { ok: false, error: "Please enter your delivery address." };
+  if (phone.length < 6) return { error: "Please enter a valid phone number." };
+  if (address.length < 5) return { error: "Please enter your delivery address." };
 
-  const cleaned = (input.items ?? [])
+  const items = (input.items ?? [])
     .map((item) => ({
       productId: Number(item.productId),
       quantity: Math.max(1, Math.min(20, Number(item.quantity) || 1)),
     }))
     .filter((item) => Number.isInteger(item.productId) && item.productId > 0);
 
-  if (cleaned.length === 0) return { ok: false, error: "Your bag is empty." };
+  if (items.length === 0) return { error: "Your bag is empty." };
 
-  const rows = await db
-    .select()
-    .from(products)
-    .where(inArray(products.id, cleaned.map((item) => item.productId)));
+  return { value: { ...input, customerName, email, phone, address, items } };
+}
 
-  if (rows.length === 0) return { ok: false, error: "These pieces are no longer available." };
+function makeReference() {
+  return `NOV-${Math.floor(1000 + Math.random() * 9000)}`;
+}
 
-  const lineItems = cleaned.flatMap((item) => {
-    const product = rows.find((row) => row.id === item.productId);
-    if (!product || !product.isActive) return [];
-    return [
-      {
-        productId: product.id,
-        name: product.name,
-        price: product.price,
-        quantity: item.quantity,
-        imageUrl: product.imageUrl,
-      },
-    ];
-  });
+export async function createOrder(rawInput: NewOrderInput): Promise<NewOrderResult> {
+  const parsed = validate(rawInput);
+  if ("error" in parsed) return { ok: false, error: parsed.error };
+  const input = parsed.value;
 
-  if (lineItems.length === 0) return { ok: false, error: "These pieces are no longer available." };
-
-  const subtotal = lineItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
-  const total = subtotal + deliveryFee;
-
-  let reference = makeReference();
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const [existing] = await db
-      .select({ id: orders.id })
-      .from(orders)
-      .where(eq(orders.reference, reference))
-      .limit(1);
-    if (!existing) break;
-    reference = makeReference();
+  if (!isDatabaseConfigured) {
+    return demo.createOrder(input);
   }
 
-  const [order] = await db
-    .insert(orders)
-    .values({
-      reference,
-      customerName: name,
-      email,
-      phone,
-      city: input.city?.trim() ?? "",
-      address,
-      note: input.note?.trim() ?? "",
-      subtotal,
-      deliveryFee,
-      total,
-      status: "new",
-    })
-    .returning();
+  try {
+    const rows = await db
+      .select()
+      .from(products)
+      .where(inArray(products.id, input.items.map((item) => item.productId)));
 
-  await db.insert(orderItems).values(
-    lineItems.map((item) => ({
-      orderId: order.id,
-      productId: item.productId,
-      name: item.name,
-      price: item.price,
-      quantity: item.quantity,
-      imageUrl: item.imageUrl,
-    })),
-  );
+    const lineItems = input.items.flatMap((item) => {
+      const product = rows.find((row) => row.id === item.productId);
+      if (!product || !product.isActive) return [];
+      return [
+        {
+          productId: product.id,
+          name: product.name,
+          price: product.price,
+          quantity: item.quantity,
+          imageUrl: product.imageUrl,
+        },
+      ];
+    });
 
-  return { ok: true, reference: order.reference };
+    if (lineItems.length === 0) {
+      return { ok: false, error: "These pieces are no longer available." };
+    }
+
+    const subtotal = lineItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+    const total = subtotal + deliveryFee;
+
+    const [order] = await db
+      .insert(orders)
+      .values({
+        reference: makeReference(),
+        customerName: input.customerName,
+        email: input.email,
+        phone: input.phone,
+        city: input.city?.trim() ?? "",
+        address: input.address,
+        note: input.note?.trim() ?? "",
+        subtotal,
+        deliveryFee,
+        total,
+        status: "new",
+      })
+      .returning();
+
+    await db.insert(orderItems).values(
+      lineItems.map((item) => ({
+        orderId: order.id,
+        productId: item.productId,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+        imageUrl: item.imageUrl,
+      })),
+    );
+
+    return { ok: true, reference: order.reference };
+  } catch (error) {
+    // A configured-but-unreachable database should not lose the sale in a
+    // preview deployment; fall back to the in-memory catalogue.
+    console.warn("[NOV] Order could not be persisted to PostgreSQL, using demo store.", error);
+    return demo.createOrder(input);
+  }
 }

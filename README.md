@@ -113,11 +113,26 @@ node scripts/check-imports.js   # فحص المسارات وحالة الأحر�
 
 انسخ `.env.example` إلى `.env`. لا ترفع `.env` إلى Git أبدًا (مضاف في `.gitignore`).
 
+**كل المتغيرات اختيارية.** لا يحتاج المشروع أي متغير بيئة لكي يُبنى أو يعمل:
+بدون `DATABASE_URL` يعمل الموقع في **وضع العرض المدمج** (كتالوج كامل في الذاكرة).
+
 | المتغير | إلزامي | الوصف |
 | --- | --- | --- |
-| `DATABASE_URL` | ✅ | رابط اتصال PostgreSQL. مثال Neon: `postgresql://user:pass@host/db?sslmode=require` |
-| `ADMIN_PASSWORD` | موصى به | كلمة مرور لوحة الإدارة. افتراضيًا `nov2026` عند عدم ضبطه |
-| `ADMIN_SESSION_SECRET` | موصى به | مفتاح توقيع كوكي الجلسة. أنشئه بـ `openssl rand -hex 32` |
+| `DATABASE_URL` | ❌ اختياري | رابط اتصال PostgreSQL للحفظ الدائم (Neon: `postgresql://user:pass@host/db?sslmode=require`). بدونه: وضع العرض |
+| `ADMIN_PASSWORD` | ❌ اختياري | كلمة مرور لوحة الإدارة. افتراضيًا `nov2026` عند عدم ضبطه |
+| `ADMIN_SESSION_SECRET` | ❌ اختياري | مفتاح توقيع كوكي الجلسة. أنشئه بـ `openssl rand -hex 32` |
+
+### وضع العرض بدون قاعدة بيانات
+
+`src/lib/demo-store.ts` يحتوي الكتالوج الكامل (٦ تصنيفات، ٨ منتجات، طلبات ومشتركون).
+عند غياب `DATABASE_URL` — أو تعذّر الوصول إلى القاعدة — يقرأ الموقع منه تلقائيًا:
+
+- كل صفحات المتجر تعمل (الرئيسية، المتجر، المنتج، السلة، إتمام الطلب، التأكيد).
+- لوحة الإدارة تعمل بالكامل، والتعديلات تُحفظ في ذاكرة العملية مع تنبيه واضح أعلى اللوحة.
+- `/api/health` يُرجع دائمًا **200** مع `{"ok": true, "mode": "demo"}` أو `"mode": "database"`.
+- رفع الصور يحتاج قاعدة بيانات؛ في وضع العرض استخدم مسارًا مثل `/images/hero.jpg`.
+
+للانتقال إلى الحفظ الدائم: أضف `DATABASE_URL` ثم `npx drizzle-kit push --config drizzle.config.json`.
 
 ---
 
@@ -216,7 +231,8 @@ npm run start      # المنفذ الافتراضي 3000
 | `Module not found: Can't resolve 'pg-native'` | حزمة `pg` تحاول تحميل الربط الأصلي الاختياري `pg-native` غير المثبّت | `serverExternalPackages: ["pg", "pg-native", …]` في `next.config.ts` |
 | `Module not found: Can't resolve '@/…'` | اختلاف حالة أحرف بين `import` واسم الملف (يعمل على macOS/Windows ويفشل على Linux) | فحص `scripts/check-imports.js` يعمل تلقائيًا قبل البناء عبر `vercel.json` وCI |
 | `Module not found` لمكوّن موجود | جذر تتبع الوحدات غير مثبّت (monorepo/lockfile أعلى المجلد) | `outputFileTracingRoot` + `turbopack.root` في `next.config.ts` |
-| فشل البناء في `Collecting page data` بسبب `DATABASE_URL` | رمي استثناء عند تحميل وحدة قاعدة البيانات أثناء البناء | `src/db/index.ts` لا يرمي استثناءً عند التحميل؛ يُرجع `/api/health` رمز `503` مع `database: "not-configured"` |
+| فشل البناء أو `Collecting page data` بسبب `DATABASE_URL` | رمي استثناء عند تحميل وحدة قاعدة البيانات أثناء البناء | `src/db/index.ts` لا يرمي إطلاقًا؛ **البناء ينجح بلا أي متغيرات**، و`/api/health` يُرجع `200` دائمًا مع `mode: "demo"` |
+| فشل `/api/health` في فحص النشر | إرجاع `503` عند غياب القاعدة | المسار صار يكتفي بإبلاغ الوضع مع `200 ok: true` |
 | `Cannot find module './…/page'` بعد إعادة تسمية ملف | بقاء ملفات قديمة في كاش البناء | احذف كاش البناء من Vercel: *Deployments → ⋯ → Redeploy* مع إلغاء **Use existing Build Cache** |
 
 **فحص المسارات محليًا قبل الرفع:**
@@ -246,9 +262,18 @@ git mv src/components/Photo.tsx src/components/photo.tsx
 git commit -m "fix: match import casing for photo component"
 ```
 
-**متطلبات بيئة Vercel:** أضف `DATABASE_URL` و`ADMIN_PASSWORD` و`ADMIN_SESSION_SECRET` في
-*Settings → Environment Variables* لكل من Production وPreview، وإلا ستعمل الواجهة لكن ستفشل الطلبات
-وقاعدة البيانات (وسيُرجع `/api/health` الحالة `not-configured`).
+**متطلبات بيئة Vercel:** لا شيء إلزامي — يمكنك النشر مباشرة بدون أي متغير، وسيعمل الموقع
+في وضع العرض. عند الرغبة في الحفظ الدائم أضف `DATABASE_URL` (واختياريًا `ADMIN_PASSWORD`
+و`ADMIN_SESSION_SECRET`) في *Settings → Environment Variables* لكل من Production وPreview.
+
+**التحقق من البناء بلا متغيرات قبل الرفع:**
+
+```bash
+mv .env /tmp/nov.env.bak 2>/dev/null   # محاكاة بيئة Vercel
+npm run build                          # يجب أن ينجح
+npx next start -p 3100                 # ثم: curl /api/health → 200 mode=demo
+mv /tmp/nov.env.bak .env 2>/dev/null   # إعادة ملفك المحلي
+```
 
 ---
 

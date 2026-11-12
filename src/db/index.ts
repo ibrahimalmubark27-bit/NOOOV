@@ -2,19 +2,22 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 /**
- * Never throw at module-evaluation time: this module is imported by pages that
- * are evaluated while the production build collects route data. A hard throw
- * there fails `next build` on Vercel when `DATABASE_URL` is not set for the
- * build environment. Instead we warn and let requests surface a clear error.
+ * The database is entirely optional.
+ *
+ * This module must never throw while being evaluated: Next.js imports it while
+ * collecting route data during `next build`, so a throw here fails the whole
+ * build on Vercel when `DATABASE_URL` is absent. When no connection string is
+ * configured the app transparently serves the built-in catalogue in
+ * `src/lib/demo-store.ts`, and writes are kept in memory for the session.
  */
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL?.trim();
 
-export const isDatabaseConfigured = typeof databaseUrl === "string" && databaseUrl.length > 0;
+export const isDatabaseConfigured = Boolean(databaseUrl);
 
-if (!isDatabaseConfigured) {
-  console.warn(
-    "[NOV] DATABASE_URL is not set. The site will render, but database-backed " +
-      "requests will fail until it is configured (see .env.example).",
+if (!isDatabaseConfigured && process.env.NODE_ENV !== "test") {
+  console.info(
+    "[NOV] DATABASE_URL is not set — running in built-in demo mode. " +
+      "All pages and APIs stay functional; data is not persisted.",
   );
 }
 
@@ -27,6 +30,8 @@ export const pool =
   new Pool({
     connectionString: databaseUrl,
     max: 10,
+    connectionTimeoutMillis: 8_000,
+    idleTimeoutMillis: 30_000,
     // Managed providers (Neon, Supabase, Railway) terminate TLS at the edge.
     ssl: databaseUrl?.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined,
   });

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { media } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(
   const { id } = await params;
   const numericId = Number(id);
 
-  if (!Number.isInteger(numericId) || numericId <= 0) {
+  if (!Number.isInteger(numericId) || numericId <= 0 || !isDatabaseConfigured) {
     return new Response("Not found", { status: 404 });
   }
 

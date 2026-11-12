@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { db } from "@/db";
+import { db, isDatabaseConfigured } from "@/db";
 import { categories, orders, orderItems, products, settings, subscribers } from "@/db/schema";
 
 const SEED_MARKER = "seed:v1";
@@ -9,7 +9,7 @@ const categorySeed = [
     slug: "hoodies",
     name: "Hoodies",
     description: "Heavyweight cotton, made for slow mornings.",
-    imageUrl: "/images/cat-hoodies.jpg",
+    imageUrl: "/images/cat-hoodies-close.jpg",
     sortOrder: 1,
   },
   {
@@ -210,86 +210,74 @@ async function seedData() {
       )
       .onConflictDoNothing();
 
-    // A little activity so the dashboard is not empty on first visit.
-    const inserted = await db.insert(orders).values([
-      {
-        reference: "NOV-1042",
-        customerName: "Layla Al-Mansoori",
-        email: "layla@example.com",
-        phone: "+974 5555 1234",
-        city: "Doha",
-        address: "Villa 12, Al Waab Street",
-        note: "Gift wrap please.",
-        subtotal: 610,
-        deliveryFee: 0,
-        total: 610,
-        status: "shipped",
-      },
-      {
-        reference: "NOV-1043",
-        customerName: "Hessa Al-Kuwari",
-        email: "hessa@example.com",
-        phone: "+974 5566 9988",
-        city: "Doha",
-        address: "Apartment 8B, The Pearl",
-        note: "",
-        subtotal: 290,
-        deliveryFee: 25,
-        total: 315,
-        status: "new",
-      },
-    ]).returning({ id: orders.id, reference: orders.reference });
+    const inserted = await db
+      .insert(orders)
+      .values([
+        {
+          reference: "NOV-1042",
+          customerName: "Layla Al-Mansoori",
+          email: "layla@example.com",
+          phone: "+974 5555 1234",
+          city: "Doha",
+          address: "Villa 12, Al Waab Street",
+          note: "Gift wrap please.",
+          subtotal: 610,
+          deliveryFee: 0,
+          total: 610,
+          status: "shipped",
+        },
+        {
+          reference: "NOV-1043",
+          customerName: "Hessa Al-Kuwari",
+          email: "hessa@example.com",
+          phone: "+974 5566 9988",
+          city: "Doha",
+          address: "Apartment 8B, The Pearl",
+          note: "",
+          subtotal: 290,
+          deliveryFee: 25,
+          total: 315,
+          status: "new",
+        },
+      ])
+      .returning({ id: orders.id, reference: orders.reference });
 
     const productRows = await db.select().from(products);
     const byProductSlug = new Map(productRows.map((row) => [row.slug, row]));
     const firstOrder = inserted.find((order) => order.reference === "NOV-1042");
     const secondOrder = inserted.find((order) => order.reference === "NOV-1043");
-    const hoodie = byProductSlug.get("the-everyday-hoodie");
-    const pajama = byProductSlug.get("classic-pajama-set");
-    const cap = byProductSlug.get("signature-cap");
-    const scrub = byProductSlug.get("silk-scrunchie");
 
-    const items = [];
-    if (firstOrder && hoodie) {
+    const items: {
+      orderId: number;
+      productId: number;
+      name: string;
+      price: number;
+      quantity: number;
+      imageUrl: string;
+    }[] = [];
+    const add = (
+      orderId: number | undefined,
+      slug: string,
+      quantity: number,
+    ) => {
+      if (!orderId) return;
+      const product = byProductSlug.get(slug);
+      if (!product) return;
       items.push({
-        orderId: firstOrder.id,
-        productId: hoodie.id,
-        name: hoodie.name,
-        price: hoodie.price,
-        quantity: 1,
-        imageUrl: hoodie.imageUrl,
+        orderId,
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        quantity,
+        imageUrl: product.imageUrl,
       });
-    }
-    if (firstOrder && pajama) {
-      items.push({
-        orderId: firstOrder.id,
-        productId: pajama.id,
-        name: pajama.name,
-        price: pajama.price,
-        quantity: 1,
-        imageUrl: pajama.imageUrl,
-      });
-    }
-    if (secondOrder && cap) {
-      items.push({
-        orderId: secondOrder.id,
-        productId: cap.id,
-        name: cap.name,
-        price: cap.price,
-        quantity: 1,
-        imageUrl: cap.imageUrl,
-      });
-    }
-    if (secondOrder && scrub) {
-      items.push({
-        orderId: secondOrder.id,
-        productId: scrub.id,
-        name: scrub.name,
-        price: scrub.price,
-        quantity: 2,
-        imageUrl: scrub.imageUrl,
-      });
-    }
+    };
+
+    add(firstOrder?.id, "the-everyday-hoodie", 1);
+    add(firstOrder?.id, "classic-pajama-set", 1);
+    add(secondOrder?.id, "signature-cap", 1);
+    add(secondOrder?.id, "silk-scrunchie", 1);
+
     if (items.length > 0) {
       await db.insert(orderItems).values(items);
     }
@@ -306,29 +294,37 @@ async function seedData() {
 }
 
 async function runSeed() {
-  // Claim the seed marker first so concurrent requests cannot double-seed,
-  // and so an intentionally emptied catalogue is never re-populated.
-  const [claimed] = await db
-    .insert(settings)
-    .values({ key: SEED_MARKER, value: new Date().toISOString() })
-    .onConflictDoNothing()
-    .returning({ key: settings.key });
-
-  if (!claimed) return;
+  if (!isDatabaseConfigured) return;
 
   try {
-    await seedData();
+    // Claim the marker first so concurrent requests cannot double-seed, and so
+    // an intentionally emptied catalogue is never re-populated.
+    const [claimed] = await db
+      .insert(settings)
+      .values({ key: SEED_MARKER, value: new Date().toISOString() })
+      .onConflictDoNothing()
+      .returning({ key: settings.key });
+
+    if (!claimed) return;
+
+    try {
+      await seedData();
+    } catch (error) {
+      await db.delete(settings).where(sql`${settings.key} = ${SEED_MARKER}`);
+      throw error;
+    }
   } catch (error) {
-    await db.delete(settings).where(sql`${settings.key} = ${SEED_MARKER}`);
-    throw error;
+    console.warn("[NOV] Seeding skipped (database unavailable).", error);
   }
 }
 
-export function ensureSeeded() {
+/** Never rejects — a missing/unreachable database must not break rendering. */
+export function ensureSeeded(): Promise<void> {
+  if (!isDatabaseConfigured) return Promise.resolve();
   if (!seedPromise) {
     seedPromise = runSeed().catch((error) => {
       seedPromise = null;
-      throw error;
+      console.warn("[NOV] Seed promise failed; will retry on a later request.", error);
     });
   }
   return seedPromise;
