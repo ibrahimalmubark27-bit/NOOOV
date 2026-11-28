@@ -3,6 +3,24 @@
 متجر أزياء كامل (Storefront + لوحة إدارة) بهوية بصرية هادئة: كريمي، بيج، وعنابي غامق.
 مبني بـ **Next.js 16 (App Router)** و **PostgreSQL** عبر **Drizzle ORM**، وجاهز للنشر على Vercel أو أي منصة تدعم Node.js.
 
+> ### هذا الفرع = **Option A** (نسخة PostgreSQL · حفظ دائم)
+>
+> المستودع يحتوي خيارين مستقلين، كل واحد في فرع قائم بذاته:
+>
+> | الفرع | الخيار | متغيرات بيئة | قاعدة بيانات | الحفظ |
+> | --- | --- | --- | --- | --- |
+> | `main` (هذا) | **Option A** — متجر كامل مع لوحة إدارة | اختيارية (`DATABASE_URL`) | PostgreSQL + Drizzle | دائم |
+> | `option-b` | **Option B** — نسخة مستقلة بدون Backend | **لا شيء إطلاقًا** | لا يوجد | في الذاكرة |
+>
+> ```bash
+> git clone https://github.com/ibrahimalmubark27-bit/NOV.git
+> git checkout option-b   # للخيار B
+> git checkout main       # للخيار A
+> ```
+>
+> بدون `DATABASE_URL` يعمل هذا الفرع أيضًا في وضع العرض المدمج تلقائيًا،
+> لكن الحفظ الدائم يتطلب قاعدة بيانات.
+
 <p>
   <img src="public/images/hero.jpg" alt="NOV storefront hero" width="49%">
   <img src="public/images/banner-knit.jpg" alt="NOV knitwear" width="49%">
