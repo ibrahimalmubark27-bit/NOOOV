@@ -3,23 +3,26 @@
 متجر أزياء كامل (Storefront + لوحة إدارة) بهوية بصرية هادئة: كريمي، بيج، وعنابي غامق.
 مبني بـ **Next.js 16 (App Router)** و **PostgreSQL** عبر **Drizzle ORM**، وجاهز للنشر على Vercel أو أي منصة تدعم Node.js.
 
-> ### هذا الفرع = **Option A** (نسخة PostgreSQL · حفظ دائم)
+> ## هذا المستودع = **Option A** — متجر كامل + لوحة إدارة + PostgreSQL (حفظ دائم)
 >
-> المستودع يحتوي خيارين مستقلين، كل واحد في فرع قائم بذاته:
->
-> | الفرع | الخيار | متغيرات بيئة | قاعدة بيانات | الحفظ |
-> | --- | --- | --- | --- | --- |
-> | `main` (هذا) | **Option A** — متجر كامل مع لوحة إدارة | اختيارية (`DATABASE_URL`) | PostgreSQL + Drizzle | دائم |
-> | `option-b` | **Option B** — نسخة مستقلة بدون Backend | **لا شيء إطلاقًا** | لا يوجد | في الذاكرة |
+> | | Option A (هذا المستودع) |
+> | --- | --- |
+> | الواجهة | متجر كامل + لوحة إدارة `/admin` |
+> | قاعدة البيانات | PostgreSQL عبر Drizzle ORM |
+> | متغيرات البيئة | اختيارية — يعمل بدونها في وضع عرض، ويحفظ دائمًا عند إضافة `DATABASE_URL` |
+> | رفع الصور من اللوحة | نعم (تُخزَّن في قاعدة البيانات) |
+> | الأفضل لـ | متجر حقيقي يستقبل طلبات ويحفظ المنتجات |
 >
 > ```bash
-> git clone https://github.com/ibrahimalmubark27-bit/NOV.git
-> git checkout option-b   # للخيار B
-> git checkout main       # للخيار A
+> git clone https://github.com/ibrahimalmubark27-bit/NOOOV.git
+> cd NOOOV
+> npm install
+> cp .env.example .env      # اختياري: أضف DATABASE_URL للحفظ الدائم
+> npm run dev
 > ```
 >
-> بدون `DATABASE_URL` يعمل هذا الفرع أيضًا في وضع العرض المدمج تلقائيًا،
-> لكن الحفظ الدائم يتطلب قاعدة بيانات.
+> نسخة مستقلة تمامًا بدون Backend (Option B) متاحة في فرع `option-b` من مستودع
+> [`ibrahimalmubark27-bit/NOV`](https://github.com/ibrahimalmubark27-bit/NOV).
 
 <p>
   <img src="public/images/hero.jpg" alt="NOV storefront hero" width="49%">
