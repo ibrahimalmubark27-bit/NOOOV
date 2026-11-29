@@ -17,12 +17,17 @@
 > git clone https://github.com/ibrahimalmubark27-bit/NOOOV.git
 > cd NOOOV
 > npm install
-> cp .env.example .env      # اختياري: أضف DATABASE_URL للحفظ الدائم
+> cp .env.example .env      # أضف DATABASE_URL (أو POSTGRES_URL) للحفظ الدائم
 > npm run dev
 > ```
 >
-> نسخة مستقلة تمامًا بدون Backend (Option B) متاحة في فرع `option-b` من مستودع
-> [`ibrahimalmubark27-bit/NOV`](https://github.com/ibrahimalmubark27-bit/NOV).
+> **كيف تتأكد أن هذه نسخة Option A؟**
+> افتح `/api/health` — يجب أن ترى `"option": "A"` مع `"database": "connected"` بعد ربط القاعدة.
+> ولوحة الإدارة فيها صفحة **قاعدة البيانات** (`/admin/setup`) تعرض حالة الاتصال وخطوات الربط.
+>
+> **تأكيد أن PostgreSQL يعمل في 3 خطوات:** أنشئ Postgres من
+> `Vercel → Storage → Create Database` واربطه بالمشروع (يُضاف `POSTGRES_URL` تلقائيًا)،
+> ثم نفّذ مرة واحدة `DATABASE_URL="…" npm run db:push` وأعد النشر.
 
 <p>
   <img src="public/images/hero.jpg" alt="NOV storefront hero" width="49%">
@@ -109,7 +114,8 @@ npm run dev
 
 - المتجر: <http://localhost:3000>
 - لوحة الإدارة: <http://localhost:3000/admin>
-- فحص الصحة: <http://localhost:3000/api/health>
+- حالة قاعدة البيانات: <http://localhost:3000/admin/setup>
+- فحص الصحة (يُظهر `"option": "A"`): <http://localhost:3000/api/health>
 
 > عند أول زيارة تُزرع بيانات تجريبية (٦ تصنيفات، ٨ منتجات، طلبان، مشتركون) لمرة واحدة فقط،
 > وتُعلَّم العملية في جدول `settings` بمفتاح `seed:v1`، فلا تعود البيانات بعد حذفها من اللوحة.
@@ -139,7 +145,8 @@ node scripts/check-imports.js   # فحص المسارات وحالة الأحر�
 
 | المتغير | إلزامي | الوصف |
 | --- | --- | --- |
-| `DATABASE_URL` | ❌ اختياري | رابط اتصال PostgreSQL للحفظ الدائم (Neon: `postgresql://user:pass@host/db?sslmode=require`). بدونه: وضع العرض |
+| `DATABASE_URL` | ❌ اختياري | رابط اتصال PostgreSQL للحفظ الدائم (Neon: `postgresql://user:pass@host/db?sslmode=require`). بدونها: وضع العرض |
+| `POSTGRES_URL` وأخواتها | ❌ اختياري | تُقرأ تلقائيًا كبديل عند ربط Postgres من Vercel: `POSTGRES_URL`, `POSTGRES_PRISMA_URL`, `POSTGRES_URL_NON_POOLING`, `PRISMA_DATABASE_URL` |
 | `ADMIN_PASSWORD` | ❌ اختياري | كلمة مرور لوحة الإدارة. افتراضيًا `nov2026` عند عدم ضبطه |
 | `ADMIN_SESSION_SECRET` | ❌ اختياري | مفتاح توقيع كوكي الجلسة. أنشئه بـ `openssl rand -hex 32` |
 

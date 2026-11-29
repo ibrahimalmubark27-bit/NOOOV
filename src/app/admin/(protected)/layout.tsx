@@ -86,8 +86,12 @@ export default async function AdminLayout({ children }: { children: ReactNode })
 
           {!isDatabaseConfigured && (
             <div className="border-b border-[#e3d3b8] bg-[#fbf3e4] px-4 py-2.5 text-center text-[11px] text-[#7a5320] lg:px-8">
-              وضع العرض التجريبي: لم تُضبط قاعدة بيانات، لذلك تُحفظ التعديلات في الذاكرة فقط.
-              أضف <span dir="ltr" className="font-medium">DATABASE_URL</span> للحفظ الدائم.
+              <span className="font-medium">Option A · PostgreSQL غير مربوط بعد.</span>{" "}
+              الواجهة تعمل بالكامل، لكن الطلبات والتعديلات تُحفظ في الذاكرة فقط.
+              أضف <span dir="ltr" className="font-medium">DATABASE_URL</span> —{" "}
+              <Link href="/admin/setup" className="underline underline-offset-2">
+                خطوات الربط
+              </Link>.
             </div>
           )}
 

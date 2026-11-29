@@ -9,6 +9,7 @@ const links = [
   { href: "/admin/categories", label: "التصنيفات" },
   { href: "/admin/orders", label: "الطلبات" },
   { href: "/admin/subscribers", label: "المشتركون" },
+  { href: "/admin/setup", label: "قاعدة البيانات" },
 ];
 
 export function AdminNav({ variant = "sidebar" }: { variant?: "sidebar" | "bar" }) {

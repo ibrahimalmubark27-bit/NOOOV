@@ -2,22 +2,62 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
 /**
- * The database is entirely optional.
+ * OPTION A — PostgreSQL edition.
+ *
+ * The connection string is read from the first available environment variable,
+ * so the project works with Vercel Postgres, Neon, Supabase, Railway or a plain
+ * self-hosted database without any code changes:
+ *
+ *   DATABASE_URL → POSTGRES_URL → POSTGRES_PRISMA_URL →
+ *   POSTGRES_URL_NON_POOLING → PRISMA_DATABASE_URL
  *
  * This module must never throw while being evaluated: Next.js imports it while
- * collecting route data during `next build`, so a throw here fails the whole
- * build on Vercel when `DATABASE_URL` is absent. When no connection string is
- * configured the app transparently serves the built-in catalogue in
- * `src/lib/demo-store.ts`, and writes are kept in memory for the session.
+ * collecting route data during `next build`, so a throw here would fail the
+ * build on Vercel when no database is configured yet. In that case the app
+ * transparently serves the built-in catalogue (`src/lib/demo-store.ts`).
  */
-const databaseUrl = process.env.DATABASE_URL?.trim();
+const CANDIDATES = [
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "POSTGRES_PRISMA_URL",
+  "DATABASE_URL_UNPOOLED",
+  "POSTGRES_URL_NON_POOLING",
+  "PRISMA_DATABASE_URL",
+] as const;
+
+const detected = CANDIDATES.map((name) => ({
+  name,
+  value: process.env[name]?.trim(),
+})).find((entry) => Boolean(entry.value));
+
+const databaseUrl = detected?.value;
+
+/** Name of the environment variable actually in use, or `null`. */
+export const databaseEnvVar: string | null = detected?.name ?? null;
 
 export const isDatabaseConfigured = Boolean(databaseUrl);
 
+/** Safe connection summary for status screens — never includes credentials. */
+export function databaseSummary() {
+  if (!databaseUrl) return null;
+  try {
+    const parsed = new URL(databaseUrl);
+    return {
+      host: parsed.hostname,
+      port: parsed.port || "5432",
+      database: parsed.pathname.replace(/^\//, "") || "(default)",
+      ssl: /sslmode=require|sslmode=verify/.test(databaseUrl) || parsed.hostname !== "localhost",
+      source: detected?.name ?? "DATABASE_URL",
+    };
+  } catch {
+    return { host: "unknown", port: "5432", database: "unknown", ssl: false, source: detected?.name ?? "DATABASE_URL" };
+  }
+}
+
 if (!isDatabaseConfigured && process.env.NODE_ENV !== "test") {
   console.info(
-    "[NOV] DATABASE_URL is not set — running in built-in demo mode. " +
-      "All pages and APIs stay functional; data is not persisted.",
+    "[NOV Option A] No PostgreSQL connection string found " +
+      `(checked: ${CANDIDATES.join(", ")}). Serving the built-in catalogue until one is set.`,
   );
 }
 
@@ -32,7 +72,7 @@ export const pool =
     max: 10,
     connectionTimeoutMillis: 8_000,
     idleTimeoutMillis: 30_000,
-    // Managed providers (Neon, Supabase, Railway) terminate TLS at the edge.
+    // Managed providers (Neon, Supabase, Vercel, Railway) terminate TLS at the edge.
     ssl: databaseUrl?.includes("sslmode=require") ? { rejectUnauthorized: false } : undefined,
   });
 
